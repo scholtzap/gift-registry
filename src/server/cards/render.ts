@@ -179,6 +179,11 @@ export async function renderCardArtwork(data: CardArtworkData, variant: CardVari
         contentHeight = Math.max(contentHeight, node.top + node.height);
       },
     });
+    // Satori can draw a text box slightly past its layout node (glyph line boxes changed in 0.67), so fit
+    // the drawn SVG boxes too, not only the layout nodes.
+    for (const box of svg.matchAll(/<(?:text|rect)\b[^>]*\by="([\d.e+-]+)"[^>]*\bheight="([\d.e+-]+)"/g)) {
+      contentHeight = Math.max(contentHeight, Number(box[1]) + Number(box[2]));
+    }
     if (overflow || !Number.isFinite(contentHeight)) throw new Error('card_layout_overflow');
     return { svg, contentHeight };
   };
