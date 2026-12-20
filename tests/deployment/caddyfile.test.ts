@@ -37,6 +37,12 @@ it('keeps the static landing surface off the proxy', () => {
   }
 });
 
+it('sets frame denial and a tight permissions policy on the public host', () => {
+  const caddyfile = readFileSync('docs/deployment/Caddyfile.pinata', 'utf8');
+  expect(caddyfile).toContain('X-Frame-Options "DENY"');
+  expect(caddyfile).toContain('Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"');
+});
+
 it('proxies the remaining Next surfaces (circles, lookup, api, health, assets)', () => {
   const patterns = loadAppPatterns();
   for (const path of [

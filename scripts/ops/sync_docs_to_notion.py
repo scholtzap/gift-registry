@@ -650,7 +650,6 @@ def main() -> None:
             rel = md.relative_to(docs_dir)
             folder_parts = rel.parts[:-1]
             title = pretty_title(md.stem)
-            content = md.read_text(encoding="utf-8")
             parent_id = folder_to_parent_id(
                 client, args.root_page_id, folder_parts, cache
             )
@@ -659,6 +658,7 @@ def main() -> None:
             # whole run on file ~N, leaving the KB silently half-updated with
             # no record of which half.
             try:
+                content = md.read_text(encoding="utf-8")
                 page_id = upsert_page_tracked(
                     client, known_registry.get(key, {}).get("id"), parent_id, title, content
                 )
@@ -676,10 +676,10 @@ def main() -> None:
 
         for src, folder_parts in extra_files:
             title = pretty_title(src.stem)
-            content = src.read_text(encoding="utf-8")
             parent_id = folder_to_parent_id(client, args.root_page_id, folder_parts, cache)
             key = registry_key(src)
             try:
+                content = src.read_text(encoding="utf-8")
                 page_id = upsert_page_tracked(
                     client, known_registry.get(key, {}).get("id"), parent_id, title, content
                 )

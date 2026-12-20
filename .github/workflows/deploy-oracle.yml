@@ -56,7 +56,7 @@ jobs:
     env:
       VM_USER: ${{ vars.PINATA_VM_USER || 'ubuntu' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The VM's checkout fetches from the bundle, so the bundle carries main's history.
           fetch-depth: 0

@@ -9,7 +9,8 @@ calls the shared reusable workflow `scholtzap/.github/.github/workflows/pr-gate.
 This repo's default branch is `main`, so the caller is unchanged. The check fails when the
 description's first non-empty line does not start with `Done when:`, when no `Task:` line
 carries a board Task ID, or when a test-plan box is unticked and the line has no
-`follow-up: #<issue>`. Product checks stay in `.github/workflows/verify.yml`. Adding
+`follow-up: #<issue>`. Product checks stay in `.github/workflows/verify.yml` (typecheck, Vitest on
+Postgres 16, production build, `pnpm audit` at high+, gitleaks). Adding
 `pr-gate` to the required status checks on `main` is an owner setting in branch protection;
 the workflow file does not do that.
 

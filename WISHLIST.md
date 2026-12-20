@@ -27,6 +27,22 @@ Newest first. No secrets (no tokens, passwords, or private URLs with credentials
 
 ---
 
+## 2026-12-20 — Dependabot alerts and secret scanning are disabled
+**Kind:** access
+**Requested by:** agent (repo hygiene audit)
+**Pain:** `gh api repos/scholtzap/gift-registry/dependabot/alerts` returns HTTP 403 "Dependabot alerts are disabled". The repository `security_and_analysis` block also reports secret scanning and Dependabot security updates as disabled. `.github/dependabot.yml` can open version-update PRs after merge, but GitHub will not raise advisory alerts until an owner turns the features on.
+**What would help:** An owner enables Dependabot alerts, Dependabot security updates, and secret scanning (plus push protection) on `scholtzap/gift-registry`.
+**Where it should live:** GitHub repo Settings → Code security
+**Status:** open
+
+## 2026-12-20 — No ESLint (or equivalent) script in package.json
+**Kind:** tooling
+**Requested by:** agent (repo hygiene audit)
+**Pain:** `package.json` has typecheck, vitest and Playwright, but no `lint` script and no ESLint/Biome config. CI cannot fail on unused vars or Next lint rules without adding a toolchain.
+**What would help:** A committed lint config and `pnpm lint` wired into `verify.yml`, after a first run that records the current warning baseline.
+**Where it should live:** `package.json` + `.github/workflows/verify.yml`
+**Status:** open
+
 ## 2026-11-13 — pr-gate is not a required check on main
 **Kind:** access
 **Requested by:** agent (TRAINER-PRGATE-COVERAGE)
