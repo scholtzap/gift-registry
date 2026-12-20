@@ -5,6 +5,10 @@ name: verify
 # hygiene and the no-real-phone-numbers rule before it can merge. The repo is
 # public and the submission deadline is 2026-11-04: these gates replace the
 # manual pre-publication checklist.
+#
+# Actions are pinned to commit SHAs and Node 24 runtimes. The three required
+# check names on main stay `tsc --noEmit`, `vitest (Postgres 16 service)`,
+# and `gitleaks + no-real-numbers`.
 
 on:
   push:
@@ -22,9 +26,9 @@ jobs:
     name: tsc --noEmit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -63,9 +67,9 @@ jobs:
       PHONE_HASH_PEPPER: synthetic-ci-phone-pepper-0123456789abcdef
       CIRCLE_BASE_URL: https://circles.example.test
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -73,15 +77,47 @@ jobs:
       - run: pnpm prisma:generate
       - run: pnpm test
 
+  build:
+    name: next build
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://gifts:gifts@localhost:5433/gifts
+      SESSION_SECRET: synthetic-ci-session-secret-0123456789abcdef
+      PHONE_HASH_PEPPER: synthetic-ci-phone-pepper-0123456789abcdef
+      CIRCLE_BASE_URL: https://circles.example.test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm prisma:generate
+      - run: pnpm build
+
+  audit:
+    name: pnpm audit (high+)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --audit-level=high
+
   secrets:
     name: gitleaks + no-real-numbers
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: gitleaks scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: no real phone numbers in the tree
