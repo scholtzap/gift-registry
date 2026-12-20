@@ -2,7 +2,6 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import { LandingScreen } from '@/components/screens/landing';
 import LandingPage, { dynamic, revalidate } from '@/app/page';
@@ -21,13 +20,11 @@ vi.mock('next/headers', () => {
 const renderLanding = () => renderToStaticMarkup(createElement(LandingScreen));
 const sourceAt = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
+// Static import specifiers, in order. TypeScript 7 ships no JS compiler API, so read the
+// declarations directly; dynamic import() and require() are refused separately below.
 function importsOf(source: string) {
-  const file = ts.createSourceFile('public.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  return file.statements.flatMap((statement) =>
-    ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)
-      ? [statement.moduleSpecifier.text]
-      : [],
-  );
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  return [...code.matchAll(/^\s*import\s+(?:type\s+)?(?:[^'";]*?\bfrom\s*)?['"]([^'"]+)['"]/gm)].map((match) => match[1]!);
 }
 
 function textOf(html: string) {
