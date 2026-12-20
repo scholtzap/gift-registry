@@ -64,13 +64,9 @@ export function VerifyCodeScreen({ basePath, identifier, notice }: {
         </Panel>
         <Panel as="section" className="pn-stack pn-stack-sm">
           <h2>No code?</h2>
-          <p className="pn-small pn-muted">Check your spam folder, or ask for a new code. Each code works for ten minutes.</p>
-          <form action={`${basePath}/app/find`} method="post" className="pn-actions">
-            <input type="hidden" name="identifier" value={identifier} />
-            <TurnstileWidget />
-            <Button type="submit" variant="secondary">Send a new code</Button>
-          </form>
-          <p className="pn-small"><a className="pn-link" href={`${basePath}/app/find`}>Use a different email or number</a></p>
+          <p className="pn-small pn-muted">Check your spam folder. Each code works for ten minutes.</p>
+          {/* A link, not a second form: a page with two bot-check widgets loads the check twice. */}
+          <p className="pn-small"><a className="pn-link" href={`${basePath}/app/find`}>Send a new code, or use a different email or number</a></p>
         </Panel>
       </div>
     </Screen>

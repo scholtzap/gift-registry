@@ -13,9 +13,9 @@ it('PUBLIC: the code page names what was typed once, and offers a new code or an
   // One instruction, not the same sentence three times.
   expect(html.match(/six-digit code|six digits/g)).toHaveLength(1);
   expect(html).toMatch(/<form\b[^>]*action="\/app\/verify"/);
-  expect(html).toMatch(/<form\b[^>]*action="\/app\/find"[^>]*>[\s\S]*name="identifier" value="someone@example.test"[\s\S]*Send a new code/);
-  expect(html).toContain('href="/app/find"');
-  expect(html).toContain('Use a different email or number');
+  // One form only, so a configured bot check is never loaded twice on this page.
+  expect(html.match(/<form\b/g)).toHaveLength(1);
+  expect(html).toMatch(/<a\b[^>]*href="\/app\/find"[^>]*>Send a new code, or use a different email or number<\/a>/);
 });
 
 it('PUBLIC: asking to join says the request is noted, without the refusal wording', () => {
