@@ -105,10 +105,10 @@ describe('DraftConfirmScreen public server render', () => {
 
   it('offers honest blank manual entry without claiming any voice note was processed', () => {
     const html = render(null);
-    expect(html).toContain('Add an item manually');
-    expect(html).toContain('Manual entry');
-    expect(html).toContain('No WhatsApp draft is loaded');
-    expect(html).toContain('Nothing is added until you confirm');
+    // A blank form says what it is for, not what it is missing.
+    expect(html).toMatch(/<h1\b[^>]*>(Add a wish|Suggest a secret gift)<\/h1>/);
+    expect(html).not.toContain('No WhatsApp draft is loaded');
+    expect(html).not.toContain('Manual entry');
     expect(fields(html)).not.toContain('ingestEventId');
     for (const name of ['title', 'retailer', 'priceAmount']) {
       expect(attribute(input(html, name), 'value')).toBe('');

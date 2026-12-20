@@ -10,9 +10,11 @@ export interface JoinScreenProps {
   initialName?: string;
   initialPhone?: string;
   rejected?: boolean;
+  /** "Ask to be added" was pressed. Same answer for every number: it confirms nothing. */
+  asked?: boolean;
 }
 
-export function JoinScreen({ basePath = '', notice, action = '', initialName, initialPhone, rejected }: JoinScreenProps) {
+export function JoinScreen({ basePath = '', notice, action = '', initialName, initialPhone, rejected, asked }: JoinScreenProps) {
   // A door, not a room: no circle context, no section nav, one measure column on wide rhythm.
   return (
     <Screen privacyHref={`${basePath}/privacy`}
@@ -26,8 +28,15 @@ export function JoinScreen({ basePath = '', notice, action = '', initialName, in
             <Badge tone="human">Invite list</Badge>
             <span className="pn-small pn-muted">For invited friends</span>
           </div>
-          <p>Enter the name you want on the card and the WhatsApp number on the invite list.</p>
+          <p>Enter your name and WhatsApp number. If you are already on the list, tap Continue. If not, ask to be added.</p>
           {notice ? <Notice kind="error">{notice}</Notice> : null}
+
+          {asked ? (
+            <Notice kind="success" title="Your request is noted">
+              <p>The person who shared this link sees it next time they open their circle. Nothing is sent to them, so you could also tell them in your group.</p>
+              <p>Once they let you in, come back to this link and tap Continue with the same number.</p>
+            </Notice>
+          ) : null}
 
           {rejected ? (
             <div className="pn-stack pn-stack-sm">
@@ -80,17 +89,19 @@ export function JoinScreen({ basePath = '', notice, action = '', initialName, in
               ) : (
                 <>
                   <Button type="submit" variant="primary" block>Continue</Button>
-                  <button type="submit" name="intent" value="request_access">
+                  <button type="submit" name="intent" value="request_access" className="pn-button pn-button-secondary pn-button-block">
                     Ask to be added
                   </button>
                 </>
               )}
             </div>
           </form>
-          <p className="pn-small pn-muted">
-            Not on the list? Ask to be added, and the person who shared this link will see
-            your request next time they open it. Nothing is sent to them.
-          </p>
+          {!asked && (
+            <p className="pn-small pn-muted">
+              Not on the list? Ask to be added, and the person who shared this link will see
+              your request next time they open it. Nothing is sent to them.
+            </p>
+          )}
         </Panel>
 
         <aside className="pn-panel pn-stack" aria-label="Gift privacy">

@@ -365,10 +365,64 @@ export async function setItemPhoto(tx: Tx, actor: Actor, itemId: string, imagePa
   return updated;
 }
 
+export interface EditItemInput {
+  title: string;
+  retailer: string | null;
+  /** Null clears the price. The currency never changes here: a pool on the gift already uses it. */
+  priceMinor: number | null;
+}
+
+/**
+ * The owner corrects their own wish: title, shop and price. Friend ideas, tombstones and wishes
+ * linked from the registry are out of reach (`ledger_not_found`, so the route 404s). Nothing about
+ * claims or pools is read or changed, so the owner learns nothing new by editing.
+ */
+export async function editItem(tx: Tx, actor: Actor, itemId: string, input: EditItemInput): Promise<Item> {
+  await scope(tx, actor, 'owner');
+  const title = typeof input.title === 'string' ? input.title.trim() : '';
+  if (!title || title.length > 200) throw new Error('ledger_invalid_item');
+  const retailer = input.retailer === null ? null : input.retailer.trim() || null;
+  if (retailer !== null && retailer.length > 200) throw new Error('ledger_invalid_item');
+  if (input.priceMinor !== null) money(input.priceMinor, 0);
+  const item = await lockItem(tx, actor, itemId);
+  if (item.addedByUserId !== actor.userId || item.visibility !== 'owner_visible' || item.status !== 'active') throw new Error('ledger_not_found');
+  const updated = await tx.item.update({ where: { id: item.id }, data: { title, retailer, priceMinor: input.priceMinor } });
+  await append(tx, actor, 'item', item.id, 'item.edited');
+  return updated;
+}
+
+export const ATTRIBUTE_KINDS = ['ring_size', 'shoe_size', 'top', 'bottom', 'colour', 'other'] as const;
+export type AttributeKindName = typeof ATTRIBUTE_KINDS[number];
+
+/**
+ * The owner's own sizes and favourites. They belong to the person, not the circle, so every
+ * circle they receive in shows them to its friends. `attributes_owner_write` limits both writes
+ * to rows of the session's own user.
+ */
+export async function addAttribute(tx: Tx, actor: Actor, input: { kind: string; valueText: string }): Promise<void> {
+  await scope(tx, actor, 'owner');
+  if (!(ATTRIBUTE_KINDS as readonly string[]).includes(input.kind)) throw new Error('ledger_invalid_attribute');
+  const valueText = typeof input.valueText === 'string' ? input.valueText.trim() : '';
+  if (!valueText || valueText.length > 80) throw new Error('ledger_invalid_attribute');
+  const kind = input.kind as AttributeKindName;
+  await tx.attribute.upsert({
+    where: { userId_kind_valueText: { userId: actor.userId, kind, valueText } },
+    create: { userId: actor.userId, kind, valueText },
+    update: {},
+  });
+}
+
+export async function removeAttribute(tx: Tx, actor: Actor, attributeId: string): Promise<void> {
+  await scope(tx, actor, 'owner');
+  const { count } = await tx.attribute.deleteMany({ where: { id: attributeId, userId: actor.userId } });
+  if (count !== 1) throw new Error('ledger_not_found');
+}
+
 export interface CreateCircleInput {
   name: string;
   occasion: string;
-  eventDate: Date | string;
+  /** Null when the owner has not picked the day yet: no placeholder date is ever invented. */
+  eventDate: Date | string | null;
   shareSlug?: string;
   phoneHashes?: string[];
   defaultCurrency?: string;
@@ -377,7 +431,7 @@ export interface CreateCircleInput {
 export async function createCircle(tx: Tx, actor: Actor, input: CreateCircleInput): Promise<Circle> {
   await session(tx, actor, 'owner');
   if (input.defaultCurrency !== undefined && !isCurrency(input.defaultCurrency)) throw new Error('ledger_currency_unsupported');
-  if (!input.name.trim() || !input.occasion.trim() || !Number.isFinite(new Date(input.eventDate).getTime()) ||
+  if (!input.name.trim() || !input.occasion.trim() || (input.eventDate !== null && !Number.isFinite(new Date(input.eventDate).getTime())) ||
       input.phoneHashes?.some((hash) => !/^[a-f0-9]{64}$/.test(hash))) {
     throw new Error('ledger_invalid_circle');
   }
@@ -395,7 +449,8 @@ export async function createCircle(tx: Tx, actor: Actor, input: CreateCircleInpu
     data: {
       name: input.name.trim(), occasion: input.occasion.trim(),
       ...(input.defaultCurrency !== undefined ? { defaultCurrency: input.defaultCurrency } : {}),
-      eventDate: new Date(input.eventDate), eventDateSetByUserId: actor.userId,
+      eventDate: input.eventDate === null ? null : new Date(input.eventDate),
+      eventDateSetByUserId: input.eventDate === null ? null : actor.userId,
       ownerUserId: actor.userId, shareSlug,
     },
   });

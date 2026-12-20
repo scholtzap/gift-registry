@@ -69,6 +69,14 @@ it('creates a circle without the optional date or wish', async () => {
   const slug = decodeURIComponent((res.headers.get('Location') ?? '').slice(3));
   const circle = await db.prisma.circle.findUnique({ where: { shareSlug: slug } });
   expect(circle?.discoverable).toBe(false);
+  // No date given means no date: nothing invents a placeholder that reads as a real countdown.
+  expect(circle?.eventDate).toBeNull();
+  expect(circle?.eventDateSetByUserId).toBeNull();
+  const cookie = res.headers.get('Set-Cookie') ?? '';
+  const page = await handleCircleGet(db, new Request(`http://localhost/c/${slug}`, { headers: { Cookie: cookie } }), slug);
+  const body = await page.text();
+  expect(body).toContain('No party date yet');
+  expect(body).not.toMatch(/days to go/);
 });
 
 it('rejects an invalid number with a 422 hub re-render and no circle', async () => {

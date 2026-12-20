@@ -14,7 +14,7 @@ export function FindCirclesScreen({ basePath, notice }: {
       privacyHref={`${basePath}/privacy`}
       title="Open my circles"
       eyebrow="Piñata"
-      lede="Enter the email or phone on your circles. If it's yours, a code is on its way. Anyone else uses the link."
+      lede="Enter the email or phone you used when you made your circle, and we’ll send you a code."
     >
       <div className="pn-measure-sm pn-stack pn-stack-lg">
         {notice !== undefined && <Notice kind="error">{notice}</Notice>}
@@ -22,7 +22,7 @@ export function FindCirclesScreen({ basePath, notice }: {
           <form action={`${basePath}/app/find`} method="post" className="pn-stack">
             <Field label="Email or phone number" name="identifier" id="find-identifier" type="text"
               required autoComplete="username" placeholder="you@example.test" />
-            <p className="pn-hint pn-small pn-muted">This opens your circles. It answers the same way either way. Friends use the link you share.</p>
+            <p className="pn-hint pn-small pn-muted">We send a code if this email or number is on one of your circles. Friends don’t need this: they use the link you share.</p>
             <TurnstileWidget />
             <div className="pn-actions">
               <Button type="submit" variant="primary" block>Send my code</Button>
@@ -45,17 +45,12 @@ export function VerifyCodeScreen({ basePath, identifier, notice }: {
       privacyHref={`${basePath}/privacy`}
       title="Enter the code"
       eyebrow="Piñata"
-      lede="Open the email we sent, then type the six digits here to reach your circles."
+      lede={identifier
+        ? <>If <strong>{identifier}</strong> is on one of your circles, we sent it a six-digit code. It works for ten minutes.</>
+        : 'If that email or number is on one of your circles, we sent it a six-digit code. It works for ten minutes.'}
     >
       <div className="pn-measure-sm pn-stack pn-stack-lg">
-        {waiting ? (
-          <Notice kind="success" title="Next: enter your code">
-            <p>{notice}</p>
-            <p className="pn-banner-cta-hint">Open that email, then type the six digits in the field below to reach your circles.</p>
-          </Notice>
-        ) : notice !== undefined ? (
-          <Notice kind="error">{notice}</Notice>
-        ) : null}
+        {!waiting && notice !== undefined ? <Notice kind="error">{notice}</Notice> : null}
         <Panel as="section" className="pn-stack">
           <form action={`${basePath}/app/verify`} method="post" className="pn-stack">
             <input type="hidden" name="identifier" value={identifier} />
@@ -66,6 +61,16 @@ export function VerifyCodeScreen({ basePath, identifier, notice }: {
               <Button type="submit" variant="primary" block>Open my circles</Button>
             </div>
           </form>
+        </Panel>
+        <Panel as="section" className="pn-stack pn-stack-sm">
+          <h2>No code?</h2>
+          <p className="pn-small pn-muted">Check your spam folder, or ask for a new code. Each code works for ten minutes.</p>
+          <form action={`${basePath}/app/find`} method="post" className="pn-actions">
+            <input type="hidden" name="identifier" value={identifier} />
+            <TurnstileWidget />
+            <Button type="submit" variant="secondary">Send a new code</Button>
+          </form>
+          <p className="pn-small"><a className="pn-link" href={`${basePath}/app/find`}>Use a different email or number</a></p>
         </Panel>
       </div>
     </Screen>

@@ -230,7 +230,11 @@ describe('ItemDetailScreen public friend render', () => {
     expect(html).toContain('You’re the buyer');
     expect(formFor(html, 'purchase')).toContain('I bought this gift');
     expectNoIntent(html, 'contribute');
-    expect(formFor(html, 'mark_paid')).toContain('I’ve paid my pledge');
+    // No pledge of their own, so nothing to mark paid for themselves: that button only appears
+    // beside a pledge. (The buyer still marks other people's pledges paid from the tally.)
+    expect(html).not.toContain('I’ve paid my pledge');
+    const pledged = render({ ...buyerItem, pool: { ...buyerItem.pool!, myContribution: { amount: 'R400.00', amountMinor: 40000, status: 'promised', reference: 'PN-ABC123' } } });
+    expect(formFor(pledged, 'mark_paid')).toContain('I’ve paid my pledge');
     expect(html).toContain('Secret idea · hidden from them');
     expect(html).toContain('Your idea');
     expect(html).toContain(`href="${basePath}/items/gift-buyer/card"`);
@@ -240,7 +244,7 @@ describe('ItemDetailScreen public friend render', () => {
     const html = render({ ...buyerItem, pool: { ...buyerItem.pool!, iAmBuyer: false } });
     expectNoIntent(html, 'purchase');
     expect(html).toContain('Fictional Buyer is the buyer');
-    expect(html).toContain('Only Fictional Buyer can record the purchase.');
+    expect(html).toContain('Fictional Buyer buys the gift once the pool is full.');
   });
 
   it('names the solo claimer and blocks a second claim', () => {
@@ -366,16 +370,14 @@ describe('ItemDetailScreen public friend render', () => {
 
   it('does not infer my payment or purchase from formatted settled money', () => {
     const html = render({ ...buyerItem, pool: { ...buyerItem.pool!, status: 'open', settled: 'R1 800.00' } });
-    expect(html).toContain('R1 800.00</span> settled ·');
-    expect(html).toContain('Settled is not the same as marked paid');
-    expect(html).toContain('Mark paid only once you pledged and sent that money outside Piñata.');
-    expect(html).toContain('Settled is not the same as marked paid');
+    expect(html).toContain('still to collect ·');
+    expect(html).not.toContain('Settled is not the same as marked paid');
     expect(html).not.toContain('You have paid');
     expect(html).not.toMatch(/>✓ <\/span>Bought</);
     expect(html).not.toContain('name="paid"');
     expect(html).not.toContain('<progress');
     expectNoIntent(html, 'purchase');
-    expect(html).toContain('You can record it once the pool is full.');
+    expect(html).toContain('Once the pool is full, buy the gift and record it here.');
   });
 
   it('escapes item and notice text and announces only a supplied notice', () => {

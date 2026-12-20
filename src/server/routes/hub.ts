@@ -89,12 +89,10 @@ export async function handleHubCreatePost(db: Db, request: Request): Promise<Res
     );
   }
 
-  // Optional party date: absent means a placeholder a month out that the
-  // owner updates from their ledger (the ledger requires a date).
-  const eventDate = eventDateRaw
-    ? new Date(`${eventDateRaw}T00:00:00.000Z`)
-    : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  if (Number.isNaN(eventDate.getTime())) return hubForm(invalid, initial);
+  // Optional party date: absent means no date yet. The owner's ledger asks for one; nothing
+  // invents a placeholder that would read as a real countdown.
+  const eventDate = eventDateRaw ? new Date(`${eventDateRaw}T00:00:00.000Z`) : null;
+  if (eventDate !== null && Number.isNaN(eventDate.getTime())) return hubForm(invalid, initial);
 
   try {
     const byEmail = await db.prisma.user.findUnique({ where: { emailHash }, select: { id: true } });

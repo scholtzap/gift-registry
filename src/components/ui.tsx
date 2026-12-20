@@ -171,15 +171,16 @@ export function Screen({
   );
 }
 
-export function Panel({ children, className = '', tone, as }: {
+export function Panel({ children, className = '', tone, as, 'aria-labelledby': labelledBy }: {
   children: ReactNode;
   className?: string;
-  tone?: 'plain' | 'human' | 'money' | 'done';
+  tone?: 'plain' | 'human' | 'money' | 'done' | 'open';
   as?: 'div' | 'aside' | 'section';
+  'aria-labelledby'?: string;
 }) {
   const parts = ['pn-panel', tone && tone !== 'plain' ? `pn-tone-${tone}` : '', className];
   const Element = as ?? 'div';
-  return <Element className={parts.filter(Boolean).join(' ')}>{children}</Element>;
+  return <Element className={parts.filter(Boolean).join(' ')} {...(labelledBy ? { 'aria-labelledby': labelledBy } : {})}>{children}</Element>;
 }
 
 export function Button({
@@ -464,11 +465,13 @@ export function DateLine({ date, label, countdown }: {
  * `defaultValue` is the value the caller is allowed to see (the projection decided that already)
  * or the rejected draft, so a 422 re-render never empties the field the person just filled in.
  */
-export function EventDateForm({ basePath, defaultValue, notice, submitVariant = "primary" }: {
+export function EventDateForm({ basePath, defaultValue, notice, submitVariant = "primary", role }: {
   basePath: string;
   defaultValue: string | null;
   notice?: string;
   submitVariant?: "primary" | "secondary";
+  /** Who is looking decides the hint: a friend's write hides the date from the owner. */
+  role?: 'owner' | 'friend';
 }) {
   // Pre-filled from the projection, so saving an unchanged date is never demanded:
   // the field is only required when no date is set yet (CR-UX-05).
@@ -484,7 +487,11 @@ export function EventDateForm({ basePath, defaultValue, notice, submitVariant = 
         type="date"
         defaultValue={defaultValue ?? undefined}
         required={!hasDate}
-        hint="The day the gift is handed over. Whoever sets it last decides whether it stays secret."
+        hint={role === 'friend'
+          ? 'The day the gift is handed over. A date you set stays hidden from the person getting the gift.'
+          : role === 'owner'
+            ? 'The day the gift is handed over. Friends see it.'
+            : 'The day the gift is handed over. Whoever sets it last decides whether it stays secret.'}
       />
       <div className="pn-actions">
         <Button type="submit" variant={submitVariant}>Save the date</Button>

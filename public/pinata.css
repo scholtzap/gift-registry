@@ -482,6 +482,7 @@
   .pn-stack-lg { gap: var(--pn-gap-lg); }
   .pn-grid, .pn-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pn-gap); }
   .pn-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--pn-gap-sm); }
+  .pn-share-url { overflow-wrap: anywhere; }
   .pn-between { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--pn-gap-sm); }
   :where(.pn-stack, .pn-grid, .pn-row, .pn-between) > * { min-width: 0; }
   .pn-muted { color: var(--pn-ink-2); }

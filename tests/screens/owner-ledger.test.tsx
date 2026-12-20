@@ -19,6 +19,7 @@ it('PUBLIC: renders literal owner wishes and navigation without friend or intake
         title: 'Blue enamel kettle',
         retailer: 'Example outdoor shop',
         price: 'R1 249.50',
+        priceInput: '1249.50', currency: 'ZAR', editable: true,
         confirmed: true, hasPhoto: false,
       },
       {
@@ -26,12 +27,13 @@ it('PUBLIC: renders literal owner wishes and navigation without friend or intake
         title: 'A sky map',
         retailer: null,
         price: null,
+        priceInput: '', currency: 'USD', editable: true,
         confirmed: false, hasPhoto: false,
       },
     ],
     attributes: [
-      { kind: 'shoe_size', valueText: '43', unit: 'EU' },
-      { kind: 'colour', valueText: 'Ocean blue', unit: null },
+      { id: 'attr-1', kind: 'shoe_size', valueText: '43', unit: 'EU' },
+      { id: 'attr-2', kind: 'colour', valueText: 'Ocean blue', unit: null },
     ],
     accessRequests: [],
   };
@@ -69,6 +71,7 @@ it('PUBLIC: renders literal owner wishes and navigation without friend or intake
   const html = renderToStaticMarkup(createElement(OwnerLedgerScreen, {
     view,
     basePath: '/owner/moon-picnic',
+    shareUrl: 'https://circles.example.test/c/moon-picnic',
   }));
 
   for (const literal of [
@@ -87,15 +90,17 @@ it('PUBLIC: renders literal owner wishes and navigation without friend or intake
   expect(html).toContain('href="/owner/moon-picnic/items/wish%2Fone"');
   expect(html).toContain('href="/owner/moon-picnic/items/wish-two"');
   expect(html).toContain('href="/owner/moon-picnic/settings"');
-  expect(html).toContain('href="/c/moon-picnic"');
-  expect(html).toContain('Review a draft');
-  expect(html).toContain('After you add a wish');
-  expect(html).toContain('check the title and price before you confirm');
-  // The owner ledger is links and display, with exactly one exception: the native party-date form.
+  // The link to share is printed in full, with a WhatsApp share and a copy control beside it.
+  expect(html).toContain('href="https://circles.example.test/c/moon-picnic"');
+  expect(html).toContain(`href="https://wa.me/?text=${encodeURIComponent('Join my Piñata gift circle: https://circles.example.test/c/moon-picnic')}"`);
+  expect(html).toMatch(/<button\b[^>]*type="button"[^>]*data-share-url="https:\/\/circles\.example\.test\/c\/moon-picnic"[^>]*>Copy link<\/button>/);
+  // The owner ledger writes only the owner's own things: the party date and their own sizes.
+  const actions = [...html.matchAll(/<form\b[^>]*action="([^"]+)"/g)].map((match) => match[1]);
+  expect(new Set(actions)).toEqual(new Set(['/owner/moon-picnic/date', '/owner/moon-picnic/attributes']));
   expect(html).toMatch(/<form\b[^>]*action="\/owner\/moon-picnic\/date"[^>]*method="post"/);
-  expect(html.match(/<form\b/g)).toHaveLength(1);
-  expect(html.match(/<button\b/g)).toHaveLength(1);
   expect(html).toMatch(/<button\b[^>]*type="submit"[^>]*>Save the date<\/button>/);
+  expect(html).toContain('name="attributeId" value="attr-1"');
+  expect(html).toContain('Add a size or preference');
   expect(html).toMatch(/<input\b[^>]*name="eventDate"[^>]*\/>/);
   expect(html).toContain('id="event-date" type="date"');
   // CR-UX-05: pre-filled with the current date, labelled Party date, and not
@@ -104,7 +109,7 @@ it('PUBLIC: renders literal owner wishes and navigation without friend or intake
   expect(html).toContain('value="2026-11-03"');
   const dateInput = html.match(/<input[^>]*name="eventDate"[^>]*>/)?.[0] ?? '';
   expect(dateInput).not.toContain('required');
-  expect(html).toContain('Whoever sets it last decides whether it stays secret.');
+  expect(html).toContain('The day the gift is handed over. Friends see it.');
   expect(html).not.toMatch(/\bhref="#"|<script\b/);
   expect(html).toContain('href="#pn-content"');
   expect(html).toContain('id="pn-content"');
@@ -114,12 +119,13 @@ it('PUBLIC: renders literal owner wishes and navigation without friend or intake
   const emptyHtml = renderToStaticMarkup(createElement(OwnerLedgerScreen, {
     view: { ...viewWithoutExtras(view), items: [], attributes: [], shareSlug: 'moon/picnic?invite' },
     basePath: '/owner/another-circle',
+    shareUrl: 'https://circles.example.test/c/moon%2Fpicnic%3Finvite',
   }));
   expect(emptyHtml).toContain('No wishes yet');
   expect(emptyHtml).toContain('No sizes or preferences added yet.');
   expect(emptyHtml).toContain('href="/owner/another-circle/draft"');
   expect(emptyHtml).toContain('href="/owner/another-circle/settings"');
-  expect(emptyHtml).toContain('href="/c/moon%2Fpicnic%3Finvite"');
+  expect(emptyHtml).toContain('href="https://circles.example.test/c/moon%2Fpicnic%3Finvite"');
   expect(emptyHtml).not.toContain('Blue enamel kettle');
 });
 
@@ -136,7 +142,7 @@ it('PUBLIC: renders no event date to the owner when a friend wrote it, and keeps
     attributes: [],
     accessRequests: [],
   };
-  const markup = renderToStaticMarkup(createElement(OwnerLedgerScreen, { view: blind, basePath: '/owner/moon-picnic' }));
+  const markup = renderToStaticMarkup(createElement(OwnerLedgerScreen, { view: blind, basePath: '/owner/moon-picnic', shareUrl: 'https://circles.example.test/c/moon-picnic' }));
   expect(markup).not.toMatch(/<time\b|days to go|>Today<|>Tomorrow<|day has passed/);
   expect(markup).toContain('Birthday: 3 Apr');
   // The owner can still write the date; the field just carries no value to leak.
@@ -150,6 +156,7 @@ it('PUBLIC: re-renders the rejected draft instead of emptying the field', () => 
   const markup = renderToStaticMarkup(createElement(OwnerLedgerScreen, {
     view: { ...viewWithoutExtras(ownerView()), eventDate: null, eventDateLabel: null, countdown: null },
     basePath: '/owner/moon-picnic',
+    shareUrl: 'https://circles.example.test/c/moon-picnic',
     notice: 'Enter a real date, in the form 2026-12-05.',
     eventDateDraft: '18/11/2026',
   }));

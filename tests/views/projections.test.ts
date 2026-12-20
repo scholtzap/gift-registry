@@ -44,7 +44,8 @@ describe('the owner projection', () => {
     expect(view.shareSlug).toMatch(/^t-/);
     expect(view.attributes).toHaveLength(3);
     // Structural, not cosmetic: the owner's payload has no slot a claim could arrive in.
-    expect(Object.keys(view.items[0]!).sort()).toEqual(['confirmed', 'hasPhoto', 'id', 'price', 'retailer', 'title']);
+    // `priceInput`, `currency` and `editable` are the owner's own wish, for the edit form.
+    expect(Object.keys(view.items[0]!).sort()).toEqual(['confirmed', 'currency', 'editable', 'hasPhoto', 'id', 'price', 'priceInput', 'retailer', 'title']);
     // And no slot for a writer either — the date is the owner's own or absent.
     expect(Object.keys(view).sort()).toEqual([
       'accessRequests', 'attributes', 'birthday', 'countdown', 'eventDate', 'eventDateLabel', 'items', 'name', 'occasion', 'shareSlug',
