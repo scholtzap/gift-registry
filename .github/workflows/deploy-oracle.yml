@@ -1,0 +1,112 @@
+name: deploy-oracle
+
+# Redeploys pinata.scholtz.work on the Oracle VM when main changes something the running app is
+# built from. Docs, plans, tests and CI-only edits do not deploy, so Actions minutes go only to
+# changes a visitor could notice. `workflow_dispatch` is the manual "redeploy now".
+#
+# Off until the operator sets the repository variable ENABLE_PINATA_VM_DEPLOY=true and the three
+# secrets below. The steps are the manual ones in docs/deployment/oracle-vm.md ("Keeping a live
+# fix on the VM"): bundle main, copy it to ~/pinata/pinata.bundle, reset the checkout, run
+# vm_deploy.sh, which probes /health inside the app container and fails the run if it is not ok.
+#
+# Secrets (this repository only, a key used for nothing but this deploy):
+#   PINATA_VM_HOST         the VM address (never committed; see docs/private/oracle-host.md)
+#   PINATA_VM_SSH_KEY      private key whose public half is in the VM user's authorized_keys
+#   PINATA_VM_KNOWN_HOSTS  the VM's host key line(s) from `ssh-keyscan`, so the host is pinned
+# Variable (optional): PINATA_VM_USER, default ubuntu.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "prisma/**"
+      - "scripts/*.ts"
+      - "site/public/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "next.config.mjs"
+      - "postcss.config.mjs"
+      - "prisma7.config.ts"
+      - "tsconfig.json"
+      - "docs/deployment/Dockerfile.oracle"
+      - "docs/deployment/Dockerfile.caddy-public"
+      - "docs/deployment/docker-compose.oracle.yml"
+      - "docs/deployment/Caddyfile.pinata"
+      - "docs/deployment/vm_deploy.sh"
+  workflow_dispatch:
+
+# One deploy at a time, and a newer push waits for the running one instead of cutting it off
+# halfway through a migration.
+concurrency:
+  group: deploy-oracle
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy to Oracle VM
+    # Only main deploys, even from a manual run started on another branch.
+    if: vars.ENABLE_PINATA_VM_DEPLOY == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VM_USER: ${{ vars.PINATA_VM_USER || 'ubuntu' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The VM's checkout fetches from the bundle, so the bundle carries main's history.
+          fetch-depth: 0
+
+      - name: Bundle main
+        run: |
+          git rev-parse --verify --quiet refs/heads/main >/dev/null || git branch main HEAD
+          git bundle create pinata.bundle main
+          git bundle verify pinata.bundle
+
+      - name: Set up SSH (pinned host key)
+        env:
+          SSH_KEY: ${{ secrets.PINATA_VM_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PINATA_VM_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
+            echo "PINATA_VM_SSH_KEY and PINATA_VM_KNOWN_HOSTS must be set" >&2
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/pinata_deploy
+          chmod 600 ~/.ssh/pinata_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Copy the bundle (previous one kept as .bak)
+        env:
+          VM_HOST: ${{ secrets.PINATA_VM_HOST }}
+        run: |
+          ssh_opts="-i $HOME/.ssh/pinata_deploy -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          scp $ssh_opts pinata.bundle "$VM_USER@$VM_HOST:pinata/pinata.bundle.new"
+          ssh $ssh_opts "$VM_USER@$VM_HOST" \
+            'cd ~/pinata && { [ ! -f pinata.bundle ] || cp pinata.bundle pinata.bundle.bak; } && mv pinata.bundle.new pinata.bundle'
+
+      - name: Reset the checkout and run vm_deploy.sh
+        env:
+          VM_HOST: ${{ secrets.PINATA_VM_HOST }}
+        run: |
+          ssh_opts="-i $HOME/.ssh/pinata_deploy -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30"
+          ssh $ssh_opts "$VM_USER@$VM_HOST" \
+            'set -e; cd ~/pinata/checkout && git fetch origin main && git reset --hard origin/main && bash docs/deployment/vm_deploy.sh'
+
+      - name: Check the live app answers
+        run: |
+          for path in /app /app/find; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://pinata.scholtz.work$path")
+            echo "$path -> $code"
+            [ "$code" = "200" ] || exit 1
+          done
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/pinata_deploy
