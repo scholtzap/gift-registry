@@ -29,6 +29,31 @@ After GEO (or any matcher) lands on GitHub `main`:
 through to the static site again. `docs/deployment/vm_deploy.sh` probes `GET /health` inside the
 app container and exits non-zero unless that response is successful. `/app/health` is not a route.
 
+## Automatic deploys from GitHub (`deploy-oracle` workflow)
+
+`.github/workflows/deploy-oracle.yml` runs the five steps above for you when `main` changes a file
+the running app is built from (`src/`, `public/`, `prisma/`, top-level `scripts/*.ts`,
+`site/public/`, the package and build config, and the deployment files it uses). Docs, plans,
+tests and CI-only changes do not deploy. **Run workflow** on the Actions tab redeploys `main` by
+hand. GitHub-hosted runners are free on a public repository; the path filter keeps runs to changes
+a visitor could notice anyway.
+
+It stays off until all of this is set, once, from a machine that can reach the VM:
+
+1. Make a key used only for this deploy: `ssh-keygen -t ed25519 -f pinata_deploy -C pinata-deploy -N ""`.
+   Append `pinata_deploy.pub` to `~/.ssh/authorized_keys` of the VM user. Do not reuse another
+   app's key: each side project stays separately revocable.
+2. Repository secrets (Settings → Secrets and variables → Actions): `PINATA_VM_HOST` (the address in
+   `docs/private/oracle-host.md`), `PINATA_VM_SSH_KEY` (the private key file's contents),
+   `PINATA_VM_KNOWN_HOSTS` (output of `ssh-keyscan -t ed25519 <host>`, checked against the VM's own
+   `/etc/ssh/ssh_host_ed25519_key.pub` fingerprint).
+3. Repository variables: `ENABLE_PINATA_VM_DEPLOY=true`, and `PINATA_VM_USER` if it is not `ubuntu`.
+
+The run fails, and the site keeps whatever `vm_deploy.sh` reached, when the in-container `/health`
+probe or the public `/app` and `/app/find` checks do not answer 200. Removing the variable turns
+automatic deploys off again without touching the VM; deleting the key line from
+`authorized_keys` revokes the workflow's access.
+
 ## Artifact contract
 
 Use `docs/deployment/docker-compose.oracle.yml` as a **standalone** Compose file, project `gifts-oracle`, with `--project-directory` set to the repository root. Do not merge it into the root development Compose file: that file publishes a loopback development database port. The architecture's earlier “same Compose file” description needs parent reconciliation; the existing file was not edited here.
