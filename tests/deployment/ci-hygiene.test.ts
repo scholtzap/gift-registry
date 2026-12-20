@@ -37,3 +37,9 @@ it('keeps Dependabot version updates for npm and GitHub Actions', () => {
   expect(dependabot).toContain('package-ecosystem: npm');
   expect(dependabot).toContain('package-ecosystem: github-actions');
 });
+
+it('asks setup-python for a version that exists on Ubuntu 26.04', () => {
+  const workflow = readFileSync('.github/workflows/plans-registry-gate.yml', 'utf8');
+  expect(workflow).toContain('python-version: "3.12"');
+  expect(workflow).not.toContain('python-version: "3.9"');
+});

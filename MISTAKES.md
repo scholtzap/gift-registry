@@ -2,6 +2,12 @@
 
 Agent error log. Newest entry first. No secrets, tokens, env dumps, or credentialed URLs.
 
+## 2026-12-20 — Plans registry gate asked setup-python for 3.9 on Ubuntu 26.04
+**What happened:** The hygiene PR pinned `actions/setup-python` to v7.1.0 and left `python-version: "3.9"`. `ubuntu-latest` is now Ubuntu 26.04, and the Python toolcache has no 3.9 build for that image. Job `PLANS_INDEX.md freshness` failed before the index check ran. Local `refresh_plans_index.py --check` was already green.
+**Impact:** PR #63 went red on `plans-registry-gate` even though `PLANS_INDEX.md` matched the scan.
+**Fix:** Point the workflow at Python 3.12, which has Ubuntu 26.04 builds, and assert that pin in `tests/deployment/ci-hygiene.test.ts`.
+**Do not repeat:** After changing `runs-on` or `setup-python`, confirm the requested CPython version exists for the current `ubuntu-latest` image. Do not treat a red plans gate as a stale index until the setup step has actually run.
+
 ## 2026-11-13 — Shared pr-gate treated the agent body marker as the first line
 **What happened:** `.github/workflows/pr-gate.yml` calls `scholtzap/.github` and requires the first non-empty description line to start with `Done when:`. The pull-request writer stores `<!-- CURSOR_AGENT_PR_BODY_BEGIN -->` above that line. The first runs failed on that marker. The git credential can push but cannot update a pull request (HTTP 403, `pull_requests=read`).
 **Impact:** pr-gate stayed red until the stored description was rewritten so line 1 is `Done when:`. A follow-up edit was refused once the begin marker was gone ("not agent-managed").
