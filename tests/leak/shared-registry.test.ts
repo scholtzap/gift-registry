@@ -267,7 +267,9 @@ describe('the circles dashboard', () => {
     const html = renderToStaticMarkup(createElement(DashboardScreen, { view: dashboard!, basePath: '' }));
     expect(html).toContain('Gifts for you');
     expect(html).toContain('Gifts for others');
-    expect(html).toContain('My registry');
+    expect(html).toContain('Saved wishes');
+    // Circles come first; the saved-wishes registry sits below them.
+    expect(html.indexOf('Gifts for you')).toBeLessThan(html.indexOf('Saved wishes'));
     expect(html.toLowerCase()).not.toMatch(/claim|pool|contribut/);
   });
 

@@ -112,10 +112,15 @@ export function FriendLedgerScreen({ view, basePath, notice, eventDateDraft, men
           <Panel className="pn-stack">
             <p className="pn-muted">{view.occasion}</p>
             {view.birthday !== null && <p className="pn-small">Birthday: {view.birthday}</p>}
-            {view.eventDate !== null && view.eventDateLabel !== null && (<p className="pn-small"><time dateTime={view.eventDate}>{view.eventDateLabel}</time></p>)}
-            <EventDateForm basePath={basePath} defaultValue={eventDateDraft ?? view.eventDate} notice={notice} />
+            {view.eventDate !== null && view.eventDateLabel !== null
+              ? <p className="pn-small"><time dateTime={view.eventDate}>{view.eventDateLabel}</time></p>
+              : <p className="pn-small pn-muted">No party date yet.</p>}
+            <details className="pn-stack pn-stack-sm" open={notice !== undefined}>
+              <summary>{view.eventDate === null ? 'Set the party date' : 'Change the party date'}</summary>
+              <EventDateForm basePath={basePath} defaultValue={eventDateDraft ?? view.eventDate} notice={notice} submitVariant="secondary" role="friend" />
+            </details>
             <Cta href={`${basePath}/draft`}>Suggest a secret gift</Cta>
-            <Cta href={`${basePath}/settings`}>Your AI settings</Cta>
+            <p className="pn-small"><a className="pn-link" href={`${basePath}/settings`}>AI settings</a></p>
           </Panel>
 
           {view.attributes.length > 0 && (

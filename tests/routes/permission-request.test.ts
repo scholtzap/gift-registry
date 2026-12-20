@@ -6,6 +6,7 @@ import { ownerCircleView, friendCircleView } from '@/server/views';
 import { issueSession, SESSION_COOKIE } from '@/server/auth/session';
 import { seedCircle, type CircleFixture } from '../leak/fixtures';
 import { handleLookupPost } from '@/server/routes/lookup';
+import { hashPhone } from '@/server/auth/phone-hash';
 
 /**
  * RN-J: a refused visitor can ask for access; the request is found by the
@@ -28,6 +29,9 @@ beforeAll(async () => {
   db = fx.db;
   const circle = await db.prisma.circle.findUnique({ where: { id: fx.circleId }, select: { shareSlug: true } });
   slug = circle!.shareSlug;
+  // A request lives until the party date (or 72 hours). Keep the day ahead of the clock, so the
+  // suite does not start failing once the fixture's fixed date has passed.
+  await db.prisma.circle.update({ where: { id: fx.circleId }, data: { eventDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } });
 });
 
 afterAll(async () => {
@@ -50,13 +54,25 @@ const friendCookie = () => `${SESSION_COOKIE}=${issueSession({ role: 'friend', u
 
 const REQUESTER = num(61);
 
-it('records a request, answers with the ordinary gate no, and does not let the requester in', async () => {
+it('records a request, says it was noted the same way for every number, and does not let the requester in', async () => {
   const requesterPhone = REQUESTER;
-  // Same typed input for both, so byte-identity still proves no oracle (CR-UX-04 retains typed values).
-  const denied = await post('', { name: 'Stranger Friend', phone: requesterPhone });
+  // An invited number and an uninvited one get the same answer, so asking is no oracle either.
+  // The page echoes what the visitor typed (CR-UX-04), so the typed number is masked first.
+  const invitedPhone = num(70);
+  await db.prisma.allowlistEntry.create({
+    data: { circleId: fx.circleId, phoneE164Hash: hashPhone(invitedPhone, env.PHONE_HASH_PEPPER), addedBy: fx.ownerUserId, status: 'pending' },
+  });
   const asked = await post('', { intent: 'request_access', name: 'Stranger Friend', phone: requesterPhone });
-  expect(asked.status).toBe(denied.status);
-  expect(await asked.text()).toBe(await denied.text());
+  const askedInvited = await post('', { intent: 'request_access', name: 'Stranger Friend', phone: invitedPhone });
+  expect(asked.status).toBe(200);
+  expect(askedInvited.status).toBe(200);
+  const askedText = await asked.text();
+  expect(askedText.replaceAll(requesterPhone, 'PHONE')).toBe((await askedInvited.text()).replaceAll(invitedPhone, 'PHONE'));
+  expect(askedText).toContain('Your request is noted');
+  expect(askedText).not.toContain('We could not let you in');
+  // Asking never changes an existing invitation into a request.
+  const invited = await db.prisma.allowlistEntry.findFirst({ where: { circleId: fx.circleId, phoneE164Hash: hashPhone(invitedPhone, env.PHONE_HASH_PEPPER) } });
+  expect(invited?.requesterName).toBeNull();
 
   const row = await db.prisma.allowlistEntry.findFirst({
     where: { circleId: fx.circleId, requesterName: 'Stranger Friend' },

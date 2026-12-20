@@ -26,7 +26,7 @@ import { claimIdempotencyKey, parseIdempotencyKey } from "@/server/auth/idempote
 import { checkTurnstile, turnstileField } from "@/server/auth/turnstile";
 import { issueSession, sessionCookie, sessionFromRequest, SESSION_COOKIE } from "@/server/auth/session";
 import { AI_CAPABILITIES, assertCan, CAPABILITY_COPY, CapabilityOffError, setCapability } from "@/server/entitlements";
-import { addItem, claimItem, contribute, createPool, markPaid, markPaidFor, purchasePool, releaseClaim, revealItem, savePayout, setEventDate, setItemPhoto } from '@/server/ledger';
+import { addAttribute, addItem, claimItem, contribute, createPool, editItem, markPaid, markPaidFor, purchasePool, releaseClaim, removeAttribute, revealItem, savePayout, setEventDate, setItemPhoto, tombstoneItem } from '@/server/ledger';
 import {
   linkRegistryItem, previewCircleLinks, setLinkVisibility, unlinkRegistryItem,
 } from '@/server/ledger/registry';
@@ -92,7 +92,7 @@ function notFound(): Response {
  * matches the Next `viewport` export so the safe-area padding in `/pinata.css` behaves the same
  * in the circle as it does on the landing page.
  */
-function gateForm(notice?: string, retry?: { initialName?: string; initialPhone?: string; rejected?: boolean }): Response {
+function gateForm(notice?: string, retry?: { initialName?: string; initialPhone?: string; rejected?: boolean; asked?: boolean }): Response {
   return new Response(page('Join this circle', renderToStaticMarkup(createElement(JoinScreen, { basePath: process.env.PINATA_BASE_PATH ?? '', notice, ...retry }))), {
     status: 200, headers: headers({ 'Content-Type': 'text/html; charset=utf-8' }),
   });
@@ -103,9 +103,25 @@ function rejectedForm(name: string, phone: string): Response {
   return gateForm(REJECTED_NOTICE, { initialName: name, initialPhone: phone, rejected: true });
 }
 
-function renderOwner(view: NonNullable<Awaited<ReturnType<typeof ownerCircleView>>>, basePath: string, date?: { notice?: string; eventDateDraft?: string | null }, menu?: ReactNode): Response {
-  return new Response(page(view.name, renderToStaticMarkup(createElement(OwnerLedgerScreen, { view, basePath, menu, ...date }))), {
-    status: date?.notice ? 422 : 200,
+/**
+ * The answer to "Ask to be added". It says the request was noted, and it is the same bytes for
+ * every number and every circle, invited or not, owned or proxy, so it confirms nothing about
+ * the invite list. It differs from the gate's ordinary "no" only by which button was pressed,
+ * which the visitor already knows.
+ */
+function askedForm(name: string, phone: string): Response {
+  return gateForm(undefined, { initialName: name, initialPhone: phone, asked: true });
+}
+
+/** The absolute link an owner pastes into their group. `/c/<slug>` never moves, and production
+ *  serves it from the site origin, outside the `/app` prefix that `CIRCLE_BASE_URL` may carry. */
+export function circleShareUrl(slug: string): string {
+  return `${new URL(env.CIRCLE_BASE_URL).origin}/c/${encodeURIComponent(slug)}`;
+}
+
+function renderOwner(view: NonNullable<Awaited<ReturnType<typeof ownerCircleView>>>, basePath: string, date?: { notice?: string; eventDateDraft?: string | null; attributeNotice?: string }, menu?: ReactNode): Response {
+  return new Response(page(view.name, renderToStaticMarkup(createElement(OwnerLedgerScreen, { view, basePath, menu, shareUrl: circleShareUrl(view.shareSlug), ...date }))), {
+    status: date?.notice || date?.attributeNotice ? 422 : 200,
     headers: headers({ 'Content-Type': 'text/html; charset=utf-8' }),
   });
 }
@@ -123,7 +139,7 @@ function renderFriend(view: NonNullable<Awaited<ReturnType<typeof friendCircleVi
  * rule lives in the builders, and a route that picked the wrong builder would spoil a surprise
  * on its own.
  */
-async function renderLedger(db: Db, actor: Actor, circleId: string, basePath: string, date?: { notice?: string; eventDateDraft?: string | null }): Promise<Response> {
+async function renderLedger(db: Db, actor: Actor, circleId: string, basePath: string, date?: { notice?: string; eventDateDraft?: string | null; attributeNotice?: string }): Promise<Response> {
   const circles = actor.userId ? await loadAccessibleCircles(db, actor.userId) : [];
   const currentSlug = decodeURIComponent(basePath.slice('/c/'.length));
   const menu = createElement(CircleMenu, {
@@ -743,6 +759,74 @@ async function circlePost(db: Db, request: Request, slug: string, deps: CircleRo
       return new Response(null, { status: 303, headers: headers({ Location: `${basePath}/items/${itemId}` }) });
     }
     const itemMatch = pathname.slice(basePath.length).match(/^\/items\/([^/]+)$/);
+    if (itemMatch && actor.role === 'owner') {
+      // The owner's own wish: correct it, or take it off the list. Removal is the ledger's
+      // tombstone, so friends keep any claim or pool and see it as off the list.
+      const itemId = itemMatch[1]!;
+      if (!z.uuid().safeParse(itemId).success) return notFound();
+      const view = await db.withActor(actor, tx => ownerCircleView(tx, circle.id));
+      const item = view?.items.find(row => row.id === itemId);
+      if (!item || !item.editable) return notFound();
+      const circleContext = { name: circle.name, role: actor.role };
+      const intent = String(fields.get('intent') ?? '');
+      if (intent === 'edit') {
+        const priceMinor = minorField(fields, 'priceAmount', 'priceMinor', item.currency);
+        const parsed = z.object({
+          title: z.string().trim().min(1).max(200), retailer: z.string().trim().max(200),
+          priceMinor: z.union([z.literal(''), centsSchema]).nullable(),
+        }).safeParse({ title: String(fields.get('title') ?? ''), retailer: String(fields.get('retailer') ?? ''), priceMinor });
+        if (!parsed.success) {
+          return screenResponse(item.title, createElement(OwnerItemScreen, { item, basePath, circle: circleContext, notice: 'Enter a title of up to 200 characters, and a price like 1899 or 249.50, or leave the price blank.' }), 422);
+        }
+        try {
+          await db.withActor(actor, tx => editItem(tx, actor, itemId, {
+            title: parsed.data.title,
+            retailer: parsed.data.retailer || null,
+            priceMinor: typeof parsed.data.priceMinor === 'number' ? parsed.data.priceMinor : null,
+          }));
+        } catch (error) {
+          if (error instanceof Error && error.message === 'ledger_not_found') return notFound();
+          throw error;
+        }
+        return new Response(null, { status: 303, headers: headers({ Location: `${basePath}/items/${itemId}` }) });
+      }
+      if (intent === 'remove') {
+        const reason = z.enum(['bought_self', 'no_longer_wants', 'duplicate']).safeParse(fields.get('reason'));
+        if (!reason.success) {
+          return screenResponse(item.title, createElement(OwnerItemScreen, { item, basePath, circle: circleContext, notice: 'Pick why you are taking it off your list.' }), 422);
+        }
+        try {
+          await db.withActor(actor, tx => tombstoneItem(tx, actor, itemId, reason.data));
+        } catch (error) {
+          if (error instanceof Error && error.message === 'ledger_not_found') return notFound();
+          throw error;
+        }
+        return new Response(null, { status: 303, headers: headers({ Location: basePath }) });
+      }
+      return notFound();
+    }
+    if (pathname === `${basePath}/attributes`) {
+      if (actor.role !== 'owner') return notFound();
+      const intent = String(fields.get('intent') ?? '');
+      try {
+        if (intent === 'add') {
+          await db.withActor(actor, tx => addAttribute(tx, actor, { kind: String(fields.get('kind') ?? ''), valueText: String(fields.get('valueText') ?? '') }));
+        } else if (intent === 'remove') {
+          const attributeId = String(fields.get('attributeId') ?? '');
+          if (!validUuid(attributeId)) return notFound();
+          await db.withActor(actor, tx => removeAttribute(tx, actor, attributeId));
+        } else {
+          return notFound();
+        }
+      } catch (error) {
+        if (error instanceof Error && error.message === 'ledger_not_found') return notFound();
+        if (error instanceof Error && error.message === 'ledger_invalid_attribute') {
+          return renderLedger(db, actor, circle.id, basePath, { attributeNotice: 'Pick what it is and type a value of up to 80 characters.' });
+        }
+        throw error;
+      }
+      return new Response(null, { status: 303, headers: headers({ Location: basePath }) });
+    }
     if (itemMatch) {
       const itemId = itemMatch[1]!;
       if (actor.role !== 'friend' || !z.uuid().safeParse(itemId).success) return notFound();
@@ -941,14 +1025,16 @@ async function circlePost(db: Db, request: Request, slug: string, deps: CircleRo
             status: "pending", requesterName: name,
           },
         });
-      } else if (existing.status !== "accepted") {
+      } else if (existing.status === "removed" || existing.requesterName !== null) {
+        // A declined or earlier request is asked again. An owner's own invitation
+        // (no requester name) is left alone: asking must never undo being invited.
         await db.prisma.allowlistEntry.update({
           where: { id: existing.id },
           data: { status: "pending", requesterName: name, createdAt: new Date() },
         });
       }
     }
-    return rejectedForm(name, phone);
+    return askedForm(name, phone);
   }
 
   // Authorise before writing anything. `removed` is not an invite, and a

@@ -45,7 +45,8 @@ async function loadCardData(tx: Tx, actor: Actor, itemId: string): Promise<CardD
 
   const [claims, contributions] = await Promise.all([
     tx.claim.findMany({
-      where: { itemId, kind: 'solo', status: { in: ['claimed', 'fulfilled'] } },
+      // Solo buyers and a pool's buyer (`pool_member` is the buyer's own claim on the item).
+      where: { itemId, kind: { in: ['solo', 'pool_member'] }, status: { in: ['claimed', 'fulfilled'] } },
       select: { userId: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     }),
     tx.contribution.findMany({

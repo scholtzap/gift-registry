@@ -39,7 +39,7 @@ describe('private circle actions', () => {
     for (const role of ['owner', 'friend'] as const) {
       const response = await get('/draft', cookie(role));
       expect(response.status).toBe(200);
-      expect(await response.text()).toContain('Confirm and add item');
+      expect(await response.text()).toContain(role === 'owner' ? 'Add to my list' : 'Add for the group');
       expect(response.headers.get('Cache-Control')).toContain('no-store');
     }
   });

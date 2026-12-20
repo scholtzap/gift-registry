@@ -1,4 +1,4 @@
-import { AmountField, Button, Cta, EmptyState, Field, Money, Notice, Panel, Screen } from '@/components/ui';
+import { AmountField, Button, Cta, EmptyState, EventDate, Field, Money, Notice, Panel, Screen } from '@/components/ui';
 import { CURRENCIES, currencyLabel } from '@/lib/money';
 import type { DashboardView } from '@/server/views/dashboard';
 
@@ -19,19 +19,73 @@ export function DashboardScreen({ view, basePath, notice }: {
       privacyHref={`${basePath}/privacy`}
       title="Your circles"
       eyebrow="Piñata"
-      lede={isOwner
-        ? 'Save each wish once, then choose which circle shows it.'
-        : 'Every circle you can open, in one place.'}
+      lede="Every circle you can open, in one place."
     >
       <div className="pn-measure-sm pn-stack pn-stack-lg">
         {notice !== undefined && <Notice kind="error">{notice}</Notice>}
 
+        <Panel as="section" className="pn-stack">
+          <h2 id="gifts-for-you">Gifts for you</h2>
+          {view.owned.length === 0 ? (
+            <p className="pn-muted">No circles where you are the recipient yet.</p>
+          ) : (
+            <ul className="pn-list">
+              {view.owned.map((circle) => (
+                <li key={circle.id} className="pn-between">
+                  <div>
+                    <p><strong>{circle.name}</strong></p>
+                    <p className="pn-small pn-muted">
+                      {circle.occasion}
+                      {circle.eventDate ? <> · <EventDate iso={circle.eventDate} /></> : ''}
+                    </p>
+                  </div>
+                  <Cta href={`/c/${encodeURIComponent(circle.shareSlug)}`}>Open</Cta>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel as="section" className="pn-stack">
+          <h2 id="gifts-for-others">Gifts for others</h2>
+          {view.forOthers.length === 0 ? (
+            <p className="pn-muted">No circles you are planning for someone else yet.</p>
+          ) : (
+            <ul className="pn-list">
+              {view.forOthers.map((circle) => (
+                <li key={circle.id} className="pn-between">
+                  <div>
+                    <p><strong>{circle.name}</strong></p>
+                    <p className="pn-small pn-muted">
+                      {circle.occasion}
+                      {circle.eventDate ? <> · <EventDate iso={circle.eventDate} /></> : ''}
+                    </p>
+                  </div>
+                  <div className="pn-actions">
+                    <Cta href={`/c/${encodeURIComponent(circle.shareSlug)}`}>Open</Cta>
+                    <form method="post" action={`${basePath}/app/dashboard`}>
+                      <input type="hidden" name="intent" value="archive" />
+                      <input type="hidden" name="circleId" value={circle.id} />
+                      <Button type="submit" variant="quiet">Archive</Button>
+                    </form>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <div className="pn-actions">
+          <Cta href={`${basePath}/app/new`} variant="primary">Start another circle</Cta>
+        </div>
+
         {isOwner && view.registry !== null && (
           <Panel as="section" className="pn-stack">
-            <h2>My registry</h2>
+            <details className="pn-stack" open={view.registry.length > 0}>
+            <summary className="pn-item-title">Saved wishes{view.registry.length > 0 ? ` (${view.registry.length})` : ''}</summary>
             <p className="pn-muted">
-              One list of wishes. New wishes stay hidden until you add them to a
-              circle and preview that circle.
+              Optional. Save a wish here once to reuse it in more than one circle. To add a wish
+              to one circle, open that circle and tap Add a wish.
             </p>
 
             <form action={`${basePath}/app/registry`} method="post" encType="multipart/form-data" className="pn-stack">
@@ -110,63 +164,9 @@ export function DashboardScreen({ view, basePath, notice }: {
                 ))}
               </ul>
             )}
+            </details>
           </Panel>
         )}
-
-        <div className="pn-actions">
-          <Cta href={`${basePath}/app/new`} variant="primary">Start another circle</Cta>
-        </div>
-
-        <Panel as="section" className="pn-stack">
-          <h2 id="gifts-for-you">Gifts for you</h2>
-          {view.owned.length === 0 ? (
-            <p className="pn-muted">No circles where you are the recipient yet.</p>
-          ) : (
-            <ul className="pn-list">
-              {view.owned.map((circle) => (
-                <li key={circle.id} className="pn-between">
-                  <div>
-                    <p><strong>{circle.name}</strong></p>
-                    <p className="pn-small pn-muted">
-                      {circle.occasion}
-                      {circle.eventDate ? ` · ${circle.eventDate}` : ''}
-                    </p>
-                  </div>
-                  <Cta href={`/c/${encodeURIComponent(circle.shareSlug)}`}>Open</Cta>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel as="section" className="pn-stack">
-          <h2 id="gifts-for-others">Gifts for others</h2>
-          {view.forOthers.length === 0 ? (
-            <p className="pn-muted">No circles you are planning for someone else yet.</p>
-          ) : (
-            <ul className="pn-list">
-              {view.forOthers.map((circle) => (
-                <li key={circle.id} className="pn-between">
-                  <div>
-                    <p><strong>{circle.name}</strong></p>
-                    <p className="pn-small pn-muted">
-                      {circle.occasion}
-                      {circle.eventDate ? ` · ${circle.eventDate}` : ''}
-                    </p>
-                  </div>
-                  <div className="pn-actions">
-                    <Cta href={`/c/${encodeURIComponent(circle.shareSlug)}`}>Open</Cta>
-                    <form method="post" action={`${basePath}/app/dashboard`}>
-                      <input type="hidden" name="intent" value="archive" />
-                      <input type="hidden" name="circleId" value={circle.id} />
-                      <Button type="submit" variant="quiet">Archive</Button>
-                    </form>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
 
         {view.archived.length > 0 && (
           <Panel as="section" className="pn-stack">

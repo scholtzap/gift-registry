@@ -52,13 +52,20 @@ function byEventDate(a: DashboardCircle, b: DashboardCircle): number {
   return a.eventDate < b.eventDate ? -1 : a.eventDate > b.eventDate ? 1 : a.name.localeCompare(b.name);
 }
 
-function mapCircle(row: { id: string; name: string; occasion: string; shareSlug: string; eventDate: Date | null }): DashboardCircle {
+type CircleRow = { id: string; name: string; occasion: string; shareSlug: string; eventDate: Date | null; eventDateSetByUserId: string | null };
+
+/**
+ * `ownerUserId` is set for the circles the person is receiving: there the party date follows the
+ * same secrecy rule as `ownerCircleView`, so a date a friend wrote never reaches the owner's home.
+ */
+function mapCircle(row: CircleRow, ownerUserId?: string): DashboardCircle {
+  const visible = ownerUserId === undefined || row.eventDateSetByUserId === ownerUserId;
   return {
     id: row.id,
     name: row.name,
     occasion: row.occasion,
     shareSlug: row.shareSlug,
-    eventDate: row.eventDate ? row.eventDate.toISOString().slice(0, 10) : null,
+    eventDate: visible && row.eventDate ? row.eventDate.toISOString().slice(0, 10) : null,
   };
 }
 
@@ -67,7 +74,7 @@ async function circleGroups(db: Db, userId: string): Promise<{
   forOthers: DashboardCircle[];
   archived: DashboardCircle[];
 }> {
-  const select = { id: true, name: true, occasion: true, shareSlug: true, eventDate: true } as const;
+  const select = { id: true, name: true, occasion: true, shareSlug: true, eventDate: true, eventDateSetByUserId: true } as const;
   const [ownedRows, memberships, proxies] = await Promise.all([
     db.prisma.circle.findMany({
       where: { ownerUserId: userId, status: 'active' },
@@ -85,7 +92,7 @@ async function circleGroups(db: Db, userId: string): Promise<{
       select,
     }),
   ]);
-  const owned = ownedRows.map(mapCircle).sort(byEventDate);
+  const owned = ownedRows.map((row) => mapCircle(row, userId)).sort(byEventDate);
   const ownedIds = new Set(owned.map((circle) => circle.id));
   const seen = new Set<string>(ownedIds);
   const forOthers: DashboardCircle[] = [];

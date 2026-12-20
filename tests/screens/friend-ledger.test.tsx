@@ -228,11 +228,14 @@ describe('FriendLedgerScreen public static render', () => {
     expect(markup).toContain(`href="${path}/draft"`);
     expect(markup).toContain('Suggest a secret gift');
     expect(markup).toContain(`href="${path}/settings"`);
-    expect(markup).toContain('Your AI settings');
-    // Exactly one control form on the friend ledger: the native party-date write.
+    expect(markup).toContain('AI settings');
+    // Exactly one control form on the friend ledger: the native party-date write, folded away
+    // so it does not read as the main thing to do here.
     expect(markup).toMatch(/<form\b[^>]*action="\/friend\/custom-circle\/date"[^>]*method="post"/);
     expect(markup.match(/<form\b/g)).toHaveLength(1);
     expect(markup.match(/<button\b/g)).toHaveLength(1);
+    expect(markup).toMatch(/<details\b[^>]*>\s*<summary>(Change|Set) the party date<\/summary>/);
+    expect(markup).toContain('A date you set stays hidden from the person getting the gift.');
     expect(markup).not.toMatch(/<script\b|\bhref="#"/);
   });
 

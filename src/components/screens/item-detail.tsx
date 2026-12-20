@@ -34,6 +34,9 @@ export function ItemDetailScreen({
   const canEditPayout = pool !== null && pool.iAmBuyer && canMarkPaid;
   const canRecordPurchase = pool !== null && pool.iAmBuyer && isActive && pool.status === 'funded';
   const payoutShared = pool !== null && pool.payout !== null && (pool.iAmBuyer || pool.payout.shareConsent);
+  // The card is for the people giving this gift: whoever bought it, runs its pool or chipped in.
+  // `getCard` applies the same rule on the server; this only avoids offering a dead link.
+  const canSignCard = item.claimedByMe || (pool !== null && (pool.iAmBuyer || pool.myContribution !== null));
   const nav: NavItem[] = [
     { href: basePath, label: 'Gifts', icon: 'ledger' },
     { href: `${basePath}/draft`, label: 'Suggest', icon: 'add' },
@@ -169,7 +172,7 @@ export function ItemDetailScreen({
                 <Meter settled={pool.settled} target={pool.target} percent={poolPercent(pool)} />
                 <div className="pn-summary">
                   <p className="pn-summary-figure">{formatMinor(left, pool.currency)}</p>
-                  <p>to go · <Money>{pool.pledged}</Money> pledged of <Money>{pool.target}</Money> · <Money>{pool.settled}</Money> settled · {pool.contributors} {pool.contributors === 1 ? 'contribution' : 'contributions'} recorded</p>
+                  <p>still to collect · <Money>{pool.pledged}</Money> pledged of <Money>{pool.target}</Money> · {pool.contributors} {pool.contributors === 1 ? 'contribution' : 'contributions'} recorded</p>
                 </div>
 
                 {pool.myContribution !== null && (
@@ -179,6 +182,20 @@ export function ItemDetailScreen({
                     <p className="pn-small pn-muted">Use this reference when you pay: {pool.myContribution.reference}</p>
                     {payoutShared && (
                       <Cta href={`${itemPath}/pay`}>Payment details and share</Cta>
+                    )}
+                    {canMarkPaid && pool.myContribution.status === 'promised' && (
+                      <form action={itemPath} method="post" className="pn-stack pn-stack-sm">
+                        <input type="hidden" name="intent" value="mark_paid" />
+                        <IdemKey />
+                        <input type="hidden" name="poolId" value={pool.id} />
+                        <p className="pn-small">Sent the money to {pool.iAmBuyer ? 'yourself' : pool.buyerName}? Mark it paid. Piñata never takes or moves money.</p>
+                        <div className="pn-actions">
+                          <Button type="submit" variant="secondary">I’ve paid my pledge</Button>
+                        </div>
+                      </form>
+                    )}
+                    {!canMarkPaid && pool.myContribution.status === 'promised' && (
+                      <p className="pn-small pn-muted">Payment updates are paused for this pool. Existing records are unchanged.</p>
                     )}
                   </section>
                 )}
@@ -224,30 +241,13 @@ export function ItemDetailScreen({
                   </div>
                 )}
 
-                <section className="pn-item pn-stack" aria-labelledby="item-payment-heading">
-                  <h3 id="item-payment-heading">Your payment</h3>
-                  <p className="pn-small pn-muted">Settled is not the same as marked paid: settled counts money the buyer confirmed after purchase.</p>
-                  <p className="pn-small">{canMarkPaid
-                    ? 'Mark paid only once you pledged and sent that money outside Piñata. Piñata never takes or moves money.'
-                    : 'Payment updates are paused for this pool. Existing records are unchanged.'}</p>
-                  {canMarkPaid && (
-                    <form action={itemPath} method="post" className="pn-actions">
-                      <input type="hidden" name="intent" value="mark_paid" />
-                      <IdemKey />
-                      <input type="hidden" name="poolId" value={pool.id} />
-                      <Button type="submit" variant="secondary">I’ve paid my pledge</Button>
-                    </form>
-                  )}
-                </section>
-
                 <section className="pn-item pn-stack" aria-labelledby="item-buyer-heading">
                   <h3 id="item-buyer-heading">{pool.iAmBuyer ? 'You’re the buyer' : `${pool.buyerName} is the buyer`}</h3>
-                  <p className="pn-small pn-muted">{pool.iAmBuyer
-                    ? 'Record the purchase once you have bought the gift.'
-                    : `Only ${pool.buyerName} can record the purchase.`}</p>
-                  {pool.iAmBuyer && isActive && pool.status === 'open' && (
-                    <p className="pn-small pn-muted">You can record it once the pool is full.</p>
-                  )}
+                  <p className="pn-small pn-muted">{!pool.iAmBuyer
+                    ? `${pool.buyerName} buys the gift once the pool is full.`
+                    : isActive && pool.status === 'open'
+                      ? 'Once the pool is full, buy the gift and record it here.'
+                      : 'Record the purchase once you have bought the gift.'}</p>
                   {canRecordPurchase && (
                     <form action={itemPath} method="post" className="pn-actions">
                       <input type="hidden" name="intent" value="purchase" />
@@ -261,7 +261,9 @@ export function ItemDetailScreen({
                 {canEditPayout && (
                   <section className="pn-item pn-stack" aria-labelledby="item-payout-heading">
                     <h3 id="item-payout-heading">Where pledgers pay you</h3>
-                    <p className="pn-small pn-muted">Your bank details, so friends can settle by hand. They stay hidden until someone pledges and you switch sharing on.</p>
+                    <details className="pn-stack" open={pool.payout !== null}>
+                    <summary>{pool.payout === null ? 'Add your bank details (optional)' : 'Your bank details'}</summary>
+                    <p className="pn-small pn-muted">So friends can pay you by bank transfer. They stay hidden until someone pledges and you switch sharing on.</p>
                     <form action={itemPath} method="post" className="pn-stack">
                       <input type="hidden" name="intent" value="save_payout" />
                       <IdemKey />
@@ -282,6 +284,7 @@ export function ItemDetailScreen({
                         <Button type="submit" variant="secondary">Save payment details</Button>
                       </div>
                     </form>
+                    </details>
                     {pool.payout !== null && (
                       <Cta href={`${itemPath}/pay`}>Payment details and share</Cta>
                     )}
@@ -323,7 +326,9 @@ export function ItemDetailScreen({
           <Panel tone="human">
             <section className="pn-stack" aria-labelledby="item-card-heading">
               <h2 id="item-card-heading">A card from the group</h2>
-              <Cta href={`${itemPath}/card`}>Write your message</Cta>
+              {canSignCard
+                ? <Cta href={`${itemPath}/card`}>Write your message</Cta>
+                : <p className="pn-small">Buy this gift or chip in to the pool, and you can add your message to the card.</p>}
               <p className="pn-small pn-muted">Hand the card over yourself. Piñata never sends it or tells them.</p>
             </section>
           </Panel>

@@ -1,5 +1,5 @@
 import type { Tx } from '@/server/db/client';
-import { formatMinor } from '@/lib/money';
+import { formatMinor, minorToInput } from '@/lib/money';
 import { payoutReference } from '@/server/ledger';
 import { isStoredPhoto } from '@/server/photos';
 import { birthdayLabel, countdownLabel, daysUntil, humanDate, zoneDay } from '@/lib/dates';
@@ -58,6 +58,11 @@ export interface OwnerItemView {
   title: string;
   retailer: string | null;
   price: string | null;
+  /** The owner's own price as they would type it, and its currency, for the edit form. */
+  priceInput: string;
+  currency: string;
+  /** False for a wish linked in from the registry: that one is changed in the registry. */
+  editable: boolean;
   confirmed: boolean;
   /** Owner projection: whether the wish has a product photo; the bytes are served by the route. */
   hasPhoto: boolean;
@@ -68,7 +73,7 @@ export interface OwnerCircleView extends CircleDates {
   occasion: string;
   shareSlug: string;
   items: OwnerItemView[];
-  attributes: { kind: string; valueText: string; unit: string | null }[];
+  attributes: { id: string; kind: string; valueText: string; unit: string | null }[];
   /** RN-J: live permission requests. Owner projection only — the requester's
    * own untrusted words, found here when the owner next opens their link.
    * Nothing is ever sent to the owner. */
@@ -244,6 +249,9 @@ export async function ownerCircleView(tx: Tx, circleId: string, now: Date = new 
         title: item.title,
         retailer: item.retailer,
         price: formatPrice(item.priceMinor, item.currency),
+        priceInput: item.priceMinor === null ? '' : minorToInput(item.priceMinor),
+        currency: item.currency,
+        editable: true,
         confirmed: item.confirmed,
         hasPhoto: isStoredPhoto(item.imagePath),
       })),
@@ -252,12 +260,15 @@ export async function ownerCircleView(tx: Tx, circleId: string, now: Date = new 
         title: link.registryItem.title,
         retailer: link.registryItem.retailer,
         price: formatPrice(link.registryItem.priceMinor, link.registryItem.currency),
+        priceInput: link.registryItem.priceMinor === null ? '' : minorToInput(link.registryItem.priceMinor),
+        currency: link.registryItem.currency,
+        editable: false,
         confirmed: true,
         hasPhoto: isStoredPhoto(link.registryItem.imagePath),
       })),
     ],
     // Proxy circles have no owner, hence no owner attributes (RN-A D4).
-    attributes: (circle.owner?.attributes ?? []).map((a) => ({ kind: a.kind, valueText: a.valueText, unit: a.unit })),
+    attributes: (circle.owner?.attributes ?? []).map((a) => ({ id: a.id, kind: a.kind, valueText: a.valueText, unit: a.unit })),
     accessRequests: await liveAccessRequests(tx, circle.id, circle.eventDate),
   };
 }

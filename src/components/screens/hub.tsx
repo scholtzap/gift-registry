@@ -7,20 +7,32 @@ import { Button, Cta, Field, Notice, Panel, Screen, TurnstileWidget } from '@/co
  * `basePath` is the deployment prefix (PINATA_BASE_PATH, '' in dev/tests) so
  * form actions resolve under /app in production and at the root in tests.
  */
-export function HubScreen({ basePath = '', notice, initial }: {
+export function HubScreen({ basePath = '', notice, initial, signedIn = false }: {
   basePath?: string;
   notice?: string;
   initial?: { name?: string; occasion?: string; eventDate?: string; email?: string; wish?: string };
+  /** Already signed in: name and email come filled in, and there is no "open my circles" door. */
+  signedIn?: boolean;
 }) {
   return (
     <Screen
       privacyHref={`${basePath}/privacy`}
-      title="Start your circle"
+      title={signedIn ? 'Start another circle' : 'Start your circle'}
       eyebrow="Piñata"
-      lede="Create your own circle, start one for someone else, or open the circles you already have."
+      lede={signedIn
+        ? 'A new wishlist for another occasion. Your other circles stay as they are.'
+        : 'New here? Create your circle. Been here before? Open your circles with a code.'}
+      backHref={signedIn ? `${basePath}/app` : undefined}
+      backLabel="Your circles"
     >
       <div className="pn-measure-sm pn-stack pn-stack-lg">
         {notice !== undefined && <Notice kind="error">{notice}</Notice>}
+
+        {!signedIn && (
+          <div className="pn-actions">
+            <Cta href={`${basePath}/app/find`}>I already have a circle</Cta>
+          </div>
+        )}
 
         <Panel as="section" className="pn-stack">
           <h2>Create my circle</h2>
@@ -46,13 +58,15 @@ export function HubScreen({ basePath = '', notice, initial }: {
           </form>
         </Panel>
 
-        <Panel as="section" className="pn-stack">
-          <h2>Open my circles</h2>
-          <p className="pn-muted">Use the email or phone on your circle. Anyone else uses the shared link — opening it while signed in adds it here.</p>
-          <div className="pn-actions">
-            <Cta href={`${basePath}/app/find`}>Open with a code</Cta>
-          </div>
-        </Panel>
+        {!signedIn && (
+          <Panel as="section" className="pn-stack">
+            <h2>Open my circles</h2>
+            <p className="pn-muted">Use the email or phone on your circle. Anyone else uses the shared link — opening it while signed in adds it here.</p>
+            <div className="pn-actions">
+              <Cta href={`${basePath}/app/find`}>Open with a code</Cta>
+            </div>
+          </Panel>
+        )}
 
         <details className="pn-stack">
           <summary className="pn-muted">More: surprise circle for someone else</summary>

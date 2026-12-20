@@ -36,19 +36,21 @@ export function DraftConfirmScreen({ draft, basePath, role, notice, circle, defa
   const priceDefault = !supportsCurrency ? ''
     : draft?.priceAmount ?? (typeof draft?.priceMinor === 'number' ? minorToInput(draft.priceMinor) : '');
   const nav: NavItem[] = [
-    { href: basePath, label: isOwner ? 'Wishes' : 'Ledger', icon: 'ledger' },
+    { href: basePath, label: isOwner ? 'Wishes' : 'Gifts', icon: 'ledger' },
     { href: `${basePath}/draft`, label: isOwner ? 'Add' : 'Suggest', icon: 'add', current: true },
     { href: `${basePath}/settings`, label: 'Settings', icon: 'settings' },
   ];
 
   return (
     <Screen
-      title={draft ? 'Review your draft' : 'Add an item manually'}
+      title={draft ? 'Review your draft' : isOwner ? 'Add a wish' : 'Suggest a secret gift'}
       lede={draft
         ? 'Check the title, retailer and price, and correct anything that is wrong.'
-        : 'No WhatsApp draft is loaded. Type the item details below.'}
+        : isOwner
+          ? 'Something you would love. Friends see it on your list.'
+          : 'A gift idea for the group to plan around.'}
       backHref={basePath}
-      backLabel="Back to circle"
+      backLabel={isOwner ? 'Back to your wishes' : 'Back to the gift list'}
       circle={circle}
       nav={nav}
     >
@@ -91,17 +93,19 @@ export function DraftConfirmScreen({ draft, basePath, role, notice, circle, defa
           </Notice>
         )}
 
-        <div className="pn-row">
-          <Badge tone="open">{draft ? 'Unconfirmed draft' : 'Manual entry'}</Badge>
-          {role === 'friend' && <Badge tone="human">Friends only</Badge>}
-        </div>
+        {(draft || role === 'friend') && (
+          <div className="pn-row">
+            {draft && <Badge tone="open">Unconfirmed draft</Badge>}
+            {role === 'friend' && <Badge tone="human">Friends only</Badge>}
+          </div>
+        )}
 
-        {/* One note, not two stacked surfaces: both sentences answer the same question,
-            "what happens if I confirm", and the friend's privacy line is part of that answer. */}
-        <p className="pn-note">
-          Nothing is added until you confirm.
-          {role === 'friend' && <> The recipient won&apos;t see this item; it is added for friends only.</>}
-        </p>
+        {(draft || role === 'friend') && (
+          <p className="pn-note">
+            {draft && <>Nothing is added until you confirm.</>}
+            {role === 'friend' && <>{draft ? ' ' : ''}The recipient won&apos;t see this item; it is added for friends only.</>}
+          </p>
+        )}
 
         <form action={`${basePath}/draft`} method="post" encType="multipart/form-data" className="pn-stack">
           <input type="hidden" name="intent" value="confirm" />
@@ -176,14 +180,15 @@ export function DraftConfirmScreen({ draft, basePath, role, notice, circle, defa
           </Panel>
 
           <div className="pn-actions">
-            <Button type="submit" disabled={!supportsCurrency}>Confirm and add item</Button>
+            <Button type="submit" disabled={!supportsCurrency}>{draft ? 'Confirm and add item' : isOwner ? 'Add to my list' : 'Add for the group'}</Button>
           </div>
         </form>
 
         {/* Intake explains how a draft arrives; it is context, not a step, so it stays tight and
             muted below the form rather than competing with it. */}
         <Panel as="aside" className="pn-stack pn-panel-tight">
-          <h2>WhatsApp intake</h2>
+          <details className="pn-stack pn-stack-sm">
+          <summary>Add by WhatsApp instead</summary>
           <p>
             When WhatsApp intake is configured and this circle is registered, send a voice note,
             product screenshot or retailer link to the Piñata business number. Intake creates a
@@ -193,6 +198,7 @@ export function DraftConfirmScreen({ draft, basePath, role, notice, circle, defa
             This screen does not connect to WhatsApp or send messages. If you have not been given
             the business number, use manual entry instead.
           </p>
+          </details>
         </Panel>
       </div>
     </Screen>
