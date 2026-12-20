@@ -116,7 +116,8 @@ describe('the gift card is offered to the people giving the gift', () => {
 
 describe('the owner circles home keeps a friend-set date secret', () => {
   it('shows the owner their own date, and no date once a friend wrote one', async () => {
-    const session = { role: 'owner' as const, userId: fx.ownerUserId, circleId: fx.circleId };
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    const session = { role: 'owner' as const, userId: fx.ownerUserId, circleId: fx.circleId, expiresAt };
     await fx.db.prisma.circle.update({ where: { id: fx.circleId }, data: { eventDate: new Date('2027-02-14T00:00:00.000Z'), eventDateSetByUserId: fx.ownerUserId } });
     const own = await loadDashboard(fx.db, session);
     expect(own?.owned.find((c) => c.id === fx.circleId)?.eventDate).toBe('2027-02-14');
@@ -127,7 +128,7 @@ describe('the owner circles home keeps a friend-set date secret', () => {
     expect(JSON.stringify(blind)).not.toContain('2027-03-01');
 
     // The friend's own home still shows it.
-    const friend = await loadDashboard(fx.db, { role: 'friend', userId: fx.friendAUserId, circleId: fx.circleId });
+    const friend = await loadDashboard(fx.db, { role: 'friend', userId: fx.friendAUserId, circleId: fx.circleId, expiresAt });
     expect(friend?.forOthers.find((c) => c.id === fx.circleId)?.eventDate).toBe('2027-03-01');
   });
 });
