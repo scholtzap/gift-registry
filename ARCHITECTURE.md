@@ -45,7 +45,7 @@ gifts-registry/
     deployment/             # Unexecuted Oracle/Caddy/Compose/k6 candidates
     operations/parallel-agent-outputs/ # Worker reports and parent verification addenda
     plans/                  # Git-native work queue and generated index
-  .github/workflows/        # verify, plans-registry-gate, sync-notion-docs, pr-gate caller
+  .github/workflows/        # verify, plans-registry-gate, sync-notion-docs
   .github/dependabot.yml    # weekly npm + GitHub Actions version updates
 ```
 
@@ -151,7 +151,7 @@ Migrations must remain expand-only. Recovery requires a previous image tag and a
 
 **CI quickref:** this repo is public (free Linux minutes). Historically, while it was still private, a GitHub Actions job that failed in ~4 s with zero steps and no log meant Actions minutes/billing, not YAML — the reason lived in the check-run annotation, not `--log-failed`. Do not debug the workflow file for that pattern.
 
-`.github/workflows/pr-gate.yml` calls `scholtzap/.github/.github/workflows/pr-gate.yml@main` on pull request open, edit, synchronize, and reopen. Required status checks on `main` (set 2026-11-05) are `tsc --noEmit`, `vitest (Postgres 16 service)`, and `gitleaks + no-real-numbers`. `verify.yml` also runs `next build` and `pnpm audit --audit-level=high`. Actions are pinned to commit SHAs on Node 24 runtimes; `.github/dependabot.yml` opens weekly npm and Actions updates. `plans-registry-gate.yml` uses Python 3.12 because `ubuntu-latest` is Ubuntu 26.04 and that image has no CPython 3.9 build. `pr-gate` is not one of those contexts until an owner adds it. Docs index: [docs/README.md](docs/README.md).
+Required status checks on `main` (set 2026-11-05) are `tsc --noEmit`, `vitest (Postgres 16 service)`, and `gitleaks + no-real-numbers`. `verify.yml` also runs `next build` and `pnpm audit --audit-level=high`. Actions are pinned to commit SHAs on Node 24 runtimes; `.github/dependabot.yml` opens weekly npm and Actions updates. `plans-registry-gate.yml` uses Python 3.12 because `ubuntu-latest` is Ubuntu 26.04 and that image has no CPython 3.9 build. Docs index: [docs/README.md](docs/README.md).
 
 ## 7. Security Considerations
 
